@@ -1,8 +1,8 @@
 
 {
   "name": "hyper-cluster-lab",
-  "version": "2.0.0",
-  "description": "BIP-39 Hyper-Cluster Permutation Lab for Security Research",
+  "version": "2.1.0",
+  "description": "BIP-39 Permutation Lab for Security Research",
   "main": "index.tsx",
   "scripts": {
     "start": "npx serve ."
@@ -19,6 +19,6 @@
   "dependencies": {
     "ethers": "^6.13.2",
     "bitcoinjs-lib": "^6.1.5",
-    "@google/genai": "^1.31.0"
+    "buffer": "^6.0.3"
   }
 }

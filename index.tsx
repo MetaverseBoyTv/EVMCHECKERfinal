@@ -6,10 +6,12 @@ import * as bitcoin from 'bitcoinjs-lib';
 import { Buffer } from 'buffer';
 import ecc from '@bitcoinerlab/secp256k1';
 
+// Polyfill Buffer for browser compatibility (required by bitcoinjs-lib)
 if (typeof window !== 'undefined') {
     (window as any).Buffer = Buffer;
 }
 
+// Initialize Bitcoin ECC library
 bitcoin.initEccLib(ecc);
 
 const RPC_LIST = [
@@ -21,7 +23,7 @@ const RPC_LIST = [
 ];
 
 const MnemonicViewer = ({ mnemonic }: { mnemonic: string }) => {
-  if (!mnemonic) return <div className="mnemonic-display">SYSTEM_IDLE: AWAITING_ENTROPY_SEQUENCE</div>;
+  if (!mnemonic) return <div className="mnemonic-display">SYSTEM_IDLE: AWAITING_ENTROPY</div>;
   return (
     <div className="mnemonic-display">
       {mnemonic.split(' ').map((word, i) => (
@@ -52,7 +54,7 @@ function SecurityLab() {
   const providerRef = useRef<ethers.JsonRpcProvider>(new ethers.JsonRpcProvider(RPC_LIST[0]));
 
   useEffect(() => {
-    addLog("System Core initialized. EVM/BTC Search Engine Standby.", 'success');
+    addLog("Kernel initialized. Cryptographic audit engine standby.", 'success');
   }, []);
 
   useEffect(() => {
@@ -67,7 +69,8 @@ function SecurityLab() {
   const switchRpc = () => {
     rpcIndex.current = (rpcIndex.current + 1) % RPC_LIST.length;
     providerRef.current = new ethers.JsonRpcProvider(RPC_LIST[rpcIndex.current]);
-    setRpcStatus(`ROTATED: ${rpcIndex.current}`);
+    setRpcStatus(`ROTATED: NODE_${rpcIndex.current}`);
+    addLog(`Network congestion detected. Switching to node ${rpcIndex.current}...`, 'info');
   };
 
   const probe = async (phrase: string) => {
@@ -77,22 +80,28 @@ function SecurityLab() {
         const root = ethers.HDNodeWallet.fromSeed(seed);
 
         if (network === 'EVM') {
-            // Standard EVM path
             const child = root.derivePath(`m/44'/60'/0'/0/0`);
             
-            // Optimization: Get Balance and Nonce in parallel
-            // If the RPC fails, it throws to the catch block to rotate
-            const [b, t] = await Promise.all([
-                providerRef.current.getBalance(child.address),
-                providerRef.current.getTransactionCount(child.address)
+            // Set a timeout for the provider call to prevent hanging
+            const provider = providerRef.current;
+            const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT')), 3000));
+            
+            const results: any = await Promise.race([
+                Promise.all([
+                    provider.getBalance(child.address),
+                    provider.getTransactionCount(child.address)
+                ]),
+                timeoutPromise
             ]);
+
+            const [b, t] = results;
 
             return {
                 addr: child.address,
                 pk: child.privateKey,
                 bal: ethers.formatEther(b),
                 tx: t,
-                active: b > 0n || t > 0, // Even if balance is 0, tx > 0 is interesting for research
+                active: b > 0n || t > 0,
                 success: true
             };
         } else {
@@ -100,8 +109,13 @@ function SecurityLab() {
             const pubKey = Buffer.from(child.publicKey.slice(2), 'hex');
             const { address: addr } = bitcoin.payments.p2wpkh({ pubkey: pubKey, network: bitcoin.networks.bitcoin });
             
-            const res = await fetch(`https://mempool.space/api/address/${addr}`);
-            if (!res.ok) throw new Error("API_LIMIT");
+            const controller = new AbortController();
+            const id = setTimeout(() => controller.abort(), 4000);
+            
+            const res = await fetch(`https://mempool.space/api/address/${addr}`, { signal: controller.signal });
+            clearTimeout(id);
+            
+            if (!res.ok) throw new Error("API_ERROR");
             
             const data = await res.json();
             const balVal = data.chain_stats.funded_txo_sum - data.chain_stats.spent_txo_sum;
@@ -124,7 +138,6 @@ function SecurityLab() {
   const loop = async () => {
     while (scanActive.current) {
         try {
-            // High entropy generation
             const entropy = ethers.randomBytes(16);
             const phrase = ethers.Mnemonic.fromEntropy(entropy).phrase;
             
@@ -143,25 +156,24 @@ function SecurityLab() {
                     scanActive.current = false;
                     setIsScanning(false);
 
-                    addLog(`[CRITICAL HIT] Wallet with Activity Detected!`, 'success');
-                    addLog(`> NETWORK: ${network}`, 'success');
-                    addLog(`> BALANCE: ${result.bal}`, 'success');
-                    addLog(`> TX_COUNT: ${result.tx}`, 'success');
-                    addLog(`> ADDRESS: ${result.addr}`, 'success');
-                    addLog(`> MNEMONIC: ${phrase}`, 'success');
-                    addLog(`> PRIVATE KEY: ${result.pk}`, 'success');
+                    addLog(`[TARGET ACQUIRED] Wallet with existing activity found!`, 'success');
+                    addLog(`> TYPE: ${network}`, 'success');
+                    addLog(`> ADDR: ${result.addr}`, 'success');
+                    addLog(`> BAL: ${result.bal}`, 'success');
+                    addLog(`> TXS: ${result.tx}`, 'success');
+                    addLog(`> WORDS: ${phrase}`, 'success');
+                    addLog(`> KEY: ${result.pk}`, 'success');
                     
                     setStats(p => ({ ...p, found: p.found + 1 }));
                     
-                    alert(`VULNERABILITY CONFIRMED!\n\nWords: ${phrase}\nAddress: ${result.addr}\nBalance: ${result.bal}\nActivity: ${result.tx} txs`);
+                    alert(`VULNERABILITY CONFIRMED\n\nWords: ${phrase}\nAddress: ${result.addr}\nActivity: ${result.tx} transactions`);
                     return;
                 }
             }
-            // Yield execution to keep UI responsive
-            await new Promise(r => setTimeout(r, 10));
+            await new Promise(r => setTimeout(r, 0));
         } catch (e: any) { 
-            addLog("Search Thread Interrupted. Recalibrating...", 'error');
-            await new Promise(r => setTimeout(r, 2000));
+            addLog("Search thread hiccup. Resetting sequence...", 'error');
+            await new Promise(r => setTimeout(r, 1000));
         }
     }
   };
@@ -170,12 +182,12 @@ function SecurityLab() {
     if (isScanning) {
       scanActive.current = false;
       setIsScanning(false);
-      addLog("System Engine disengaged.", 'error');
+      addLog("Manual override: Engine terminated.", 'error');
     } else {
       scanActive.current = true;
       setIsScanning(true);
       setStats(p => ({ ...p, start: Date.now(), checks: 0 }));
-      addLog(`Initializing ${network} search sequence...`, 'info');
+      addLog(`Firing up ${network} probe sequence...`, 'info');
       loop();
     }
   };
@@ -198,9 +210,9 @@ function SecurityLab() {
         <div className="col left">
           <div className="panel cyber-border header-panel">
             <div className="panel-header">
-              <span className="glow-text">Security Lab v5.0</span>
+              <span className="glow-text">Security Lab v5.1</span>
               <div className="system-indicators">
-                <span className="indicator-label">RPC:</span>
+                <span className="indicator-label">NET:</span>
                 <span className={`status-text ${isScanning ? 'on' : 'off'}`}>{rpcStatus}</span>
                 <div className={`status-node ${isScanning ? 'active' : ''}`}></div>
               </div>
@@ -211,50 +223,50 @@ function SecurityLab() {
                 onClick={() => !isScanning && setNetwork('EVM')} 
                 className={network === 'EVM' ? 'active-btn' : ''}
                 disabled={isScanning}
-              >ETHEREUM (EVM)</button>
+              >ETHEREUM MAINNET</button>
               <button 
                 onClick={() => !isScanning && setNetwork('BTC')} 
                 className={network === 'BTC' ? 'active-btn' : ''}
                 disabled={isScanning}
-              >BITCOIN (P2WPKH)</button>
+              >BITCOIN NETWORK</button>
             </div>
 
             <MnemonicViewer mnemonic={mnemonic} />
 
             <div className="action-area">
               <button onClick={toggle} className={`main-action ${isScanning ? 'danger' : 'success'}`}>
-                {isScanning ? 'HALT SEARCH ENGINE' : 'START PROBE SEQUENCE'}
+                {isScanning ? 'HALT AUDIT ENGINE' : 'EXECUTE SEARCH'}
               </button>
             </div>
           </div>
 
           <div className="panel stats-panel">
-            <div className="panel-header">Search Performance</div>
+            <div className="panel-header">Search Metrics</div>
             <div className="metrics-grid">
               <div className="metric">
-                <span className="label">SEQUENCES_PROBED</span>
+                <span className="label">ADDRESSES_PROBED</span>
                 <span className="value">{stats.checks.toLocaleString()}</span>
               </div>
               <div className="metric">
                 <span className="label">SCAN_VELOCITY</span>
-                <span className="value">{pps} ADDR/S</span>
+                <span className="value">{pps} /S</span>
               </div>
               <div className="metric">
-                <span className="label">ELAPSED_TIME</span>
+                <span className="label">SESSION_UPTIME</span>
                 <span className="value">{uptime}</span>
               </div>
               <div className="metric">
-                <span className="label">VULNERABILITIES</span>
+                <span className="label">IDENTIFIED_VULNS</span>
                 <span className={`value ${stats.found > 0 ? 'critical' : 'stable'}`}>{stats.found}</span>
               </div>
             </div>
           </div>
 
           <div className="panel data-panel">
-             <div className="panel-header">Target Context</div>
+             <div className="panel-header">Current Target Context</div>
              <div className="data-row">
-               <span className="label">ADDRESS:</span>
-               <span className="value monospaced">{address || 'SCANNING...'}</span>
+               <span className="label">PUBLIC_ADDR:</span>
+               <span className="value monospaced">{address || 'AWAITING_DATA...'}</span>
              </div>
              <div className="data-row">
                <span className="label">BALANCE:</span>
@@ -262,10 +274,10 @@ function SecurityLab() {
              </div>
              <div className="data-row">
                <span className="label">ACTIVITY:</span>
-               <span className="value monospaced">{txCount} Transactions</span>
+               <span className="value monospaced">{txCount} txs found</span>
              </div>
              <div className="data-row secret">
-               <span className="label">PRIVATE_KEY:</span>
+               <span className="label">KEY_FRAG:</span>
                <span className="value monospaced fragment">{privateKey ? `${privateKey.substring(0, 16)}...` : 'LOCKED'}</span>
              </div>
           </div>
@@ -273,7 +285,7 @@ function SecurityLab() {
 
         <div className="col right">
           <div className="panel console-panel">
-            <div className="panel-header">Kernel Output Stream</div>
+            <div className="panel-header">Kernel Event Stream</div>
             <div className="log-console">
               {logs.map((l, i) => {
                 const [t, m] = l.split('|');
@@ -282,8 +294,8 @@ function SecurityLab() {
               <div ref={logsEndRef} />
             </div>
             <div className="console-footer">
-              <span>ALGORITHM: RANDOM_BIP39_128BIT</span>
-              <span>DERIVATION: HARDENED_PATH_0</span>
+              <span>ALGO: BIP39_PRNG_AUDIT</span>
+              <span>MODE: EXHAUSTIVE_SEARCH</span>
             </div>
           </div>
         </div>

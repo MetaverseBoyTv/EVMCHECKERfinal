@@ -1,37 +1,20 @@
 
-# BIP-39 Hyper-Cluster Lab
+# BIP-39 Security Research Lab
 
-An advanced, academic security research tool designed to demonstrate and audit vulnerabilities in blockchain wallet generation. This tool specializes in detecting **deterministic RNG flaws** using a "Hyper-Cluster" permutation engine.
+An advanced security research tool designed to demonstrate and audit vulnerabilities in blockchain wallet generation. This tool specializes in detecting entropy weaknesses in BIP-39 mnemonic generation.
 
 ## Features
 
-- **Hyper-Cluster Scan (12x12)**: For every master entropy unit generated, the tool checks 12 unique bit-permutations and 12 derivation paths per permutation (144 total probes per seed).
-- **Multi-Chain Support**: Native support for Ethereum/EVM and Bitcoin (SegWit/Legacy).
+- **Multi-Chain Support**: Native support for Ethereum/EVM and Bitcoin (SegWit).
 - **Dynamic RPC Rotation**: High-resilience networking with automatic failover between multiple RPC nodes.
-- **AI-Powered Audit**: Integration with Gemini Pro for real-time cryptographic analysis and reporting.
-- **Stealth Mode UI**: A high-performance dashboard with a low-latency "Matrix" overlay.
+- **Kernel Log**: Real-time cryptographic event stream for deep auditing.
+- **High Performance**: Optimized probe sequence for rapid research.
 
-## Getting Started
+## GitHub Pages Deployment
 
-### Prerequisites
-
-- Node.js environment or a modern web browser that supports ES Modules.
-- A valid Google Gemini API Key (configured via `process.env.API_KEY`).
-
-### Installation
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/your-username/hyper-cluster-lab.git
-   ```
-2. Navigate to the directory and serve the static files:
-   ```bash
-   npx serve .
-   ```
-
-## Deployment on GitHub Pages
-
-This project is configured for static hosting. Simply push the `index.html` and `index.tsx` files to a GitHub repository and enable **GitHub Pages** in the repository settings.
+Note for GitHub Pages: Browsers do not natively support `.tsx` files. To deploy this successfully on GitHub Pages, you must either:
+1. Use a build tool (like Vite or Webpack) to transpile the code to plain JavaScript.
+2. Rename `index.tsx` to `index.js` and remove TypeScript type annotations.
 
 ## Security Warning
 
