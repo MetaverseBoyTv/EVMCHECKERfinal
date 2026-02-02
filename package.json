@@ -1,0 +1,24 @@
+
+{
+  "name": "hyper-cluster-lab",
+  "version": "2.0.0",
+  "description": "BIP-39 Hyper-Cluster Permutation Lab for Security Research",
+  "main": "index.tsx",
+  "scripts": {
+    "start": "npx serve ."
+  },
+  "keywords": [
+    "blockchain",
+    "security",
+    "bip39",
+    "mnemonic",
+    "research"
+  ],
+  "author": "Security Researcher",
+  "license": "MIT",
+  "dependencies": {
+    "ethers": "^6.13.2",
+    "bitcoinjs-lib": "^6.1.5",
+    "@google/genai": "^1.31.0"
+  }
+}
